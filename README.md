@@ -1,70 +1,78 @@
-# Getting Started with Create React App
+# mfe-host-cra
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Local Create React App (CRA 5) host for embedding the POFChat Vite Module Federation remote.
 
-## Available Scripts
+This folder is **gitignored** in the parent POFChat repo. Integration steps match [`../src/embed/HOST_INTEGRATION_CRA.md`](../src/embed/HOST_INTEGRATION_CRA.md).
 
-In the project directory, you can run:
+Webpack Module Federation resolves `import … from 'pofchat/App'` at runtime from the remote — there is no local `pofchat` npm package.
 
-### `npm start`
+## Prerequisites
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- CRA **5** (webpack 5) — already set up here
+- POFChat remote built and previewed (default **`:4173`**)
+- Host runs on **`:3000`** (`npm start`) unless `PORT` is set
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Do **not** share React / ReactDOM / Emotion / MUI with the remote (`shared: {}` in `craco.config.js`).
 
-### `npm test`
+## Remote URL (env)
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+CRA embeds `REACT_APP_*` at **compile** time. Default:
 
-### `npm run build`
+```text
+http://localhost:4173/assets/remoteEntry.js
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Override when preview uses another port/origin:
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```powershell
+$env:REACT_APP_POFCHAT_REMOTE_ENTRY='http://localhost:4174/assets/remoteEntry.js'
+npm start
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Restart/rebuild the host after changing this env. Remote **`VITE_REMOTE_ORIGIN`** must match the origin that actually serves those assets (chunk URLs are baked into `remoteEntry.js`).
 
-### `npm run eject`
+Do **not** use classic `pofchat@http://…/remoteEntry.js` — Vite’s entry is ESM (`import.meta`). This host uses a **promise + `import(/* webpackIgnore: true */)`** loader in `craco.config.js`.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Run (two processes)
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### 1. POFChat remote (repo root)
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```bash
+pnpm generate-env
+pnpm build:remote
+pnpm preview
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+Confirm the live URL returns JavaScript (not HTML), e.g.:
 
-## Learn More
+```text
+http://localhost:4173/assets/remoteEntry.js
+```
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+### 2. CRA host (this folder)
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+```bash
+npm start
+```
 
-### Code Splitting
+Open [http://localhost:3000](http://localhost:3000) → **Open chat**.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+If port **3000** is busy: `$env:PORT='3001'; npm start`.
 
-### Analyzing the Bundle Size
+## Checklist
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+1. Network: `remoteEntry.js` and follow-on chunks are **JS**, CORS allows the CRA origin
+2. Console: no `import.meta` / `ScriptExternalLoadError` / share-scope errors
+3. Mount: chat renders without React **#321**; `.pofchat-embed-root` / `data-pofchat-embed` present
+4. Assets: images/CSS load from the remote origin (`VITE_REMOTE_ORIGIN`), not the host
+5. SSO: missing session may full-page redirect to POFSIS SSO (leaves the host)
 
-### Making a Progressive Web App
+Smoke helper (Edge / Playwright): from repo root, `node mfe-host-cra/scripts/smoke-mf.cjs` (requires `@playwright/test` from parent).
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+## Scripts
 
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+| Script | Command |
+|---|---|
+| Start | `npm start` (`craco start`) |
+| Build | `npm run build` |
+| Test | `npm test` |
